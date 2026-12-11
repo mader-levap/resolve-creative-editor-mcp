@@ -1,5 +1,10 @@
 # Patch notes — DaVinci Resolve MCP
 
+## 2026-12-11
+
+- Fixed: `edit__add_captions` and `edit__export_srt` dropped line breaks in the text: a `\n` was treated as a space and the lines were rebalanced across it (docs/ISSUES.md I-40). A newline is now a hard break, and each piece between breaks is wrapped and balanced on its own; text without one wraps as before.
+- Changed: `edit__add_captions` puts the dark box behind the text by default (the devlog look); `box: false` turns it off. With `match` and no `box`, the matched caption's own box, or none, is kept.
+
 ## 2026-11-27
 
 - Added: `edit__add_captions` `box` puts a dark box behind the text (Text+ shading element 4): `true` gives black at 40 %, one box per line, padding `[0.01, 0.05]`, round 0.15; an object changes `per` (`line` or `caption`), `opacity`, `color`, `padding` or `round`; `false` switches off a box copied by `match`. `line_spacing` sets Text+ LineSpacing; a box per line sets 1.25 unless given, because at 1.0 the line boxes overlap in a darker stripe (live). The defaults are the look settled live on 2026-11-27.

@@ -8,7 +8,8 @@ TIMELINE = {"type": "string", "description": "With confirm=true: the timeline na
             "refused if another timeline is current."}
 SEGMENTS = {"type": "array", "items": {"type": "object", "properties": {"start": N, "end": N, "text": S},
                                        "required": ["start", "end", "text"]},
-            "description": "Caption lines in seconds. Omit to transcribe `path` instead."}
+            "description": "Caption lines in seconds; a newline in text is kept as a line break. Omit to transcribe "
+            "`path` instead."}
 INPUTS = {"type": "object", "description": "Text+ inputs by id, set after the other style arguments: a number, a "
           "string or [x, y], e.g. {\"Enabled2\": 1, \"Thickness2\": 0.05, \"Red2\": 0} for a black outline. Not "
           "StyledText (the text comes from the segments)."}
@@ -105,8 +106,8 @@ TOOLS = [
        "anchor": {"type": "string", "enum": ["bottom", "center"], "description": "bottom (default): extra lines grow "
                   "upward from y; center: the text block is centred on y"},
        "box": {"type": ["boolean", "object"], "description": "dark box behind the text (Text+ shading element 4). "
-               "true: black at 40 %, one box per line, padding [0.01, 0.05], round 0.15; an object changes some of "
-               "these; false switches off a box copied by match",
+               "On by default (without match, which keeps its own); true: black at 40 %, one box per line, padding "
+               "[0.01, 0.05], round 0.15; an object changes some of these; false: no box",
                "properties": {"per": {"type": "string", "enum": ["line", "caption"],
                                       "description": "a box per line (default) or one around the whole caption"},
                               "opacity": {"type": "number", "minimum": 0, "maximum": 1},

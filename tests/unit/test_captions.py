@@ -126,6 +126,38 @@ class Lines(Base):
         self.assertTrue(all("\n" not in s["text"] for s in segs))
         self.assertEqual((segs[0]["start"], segs[-1]["end"]), (1, 4))
 
+    STEP_ONE = ("Step one: the root area, tagged 'outside'.\n"
+                "Areas are the map's building blocks, and they can contain subareas.")
+
+    def test_a_line_break_in_the_text_is_kept(self):
+        text = "Step four: furnishing.\nLights, furniture and the player's start point."
+        segs = captions.split_segments([{"start": 0, "end": 6, "text": text}], max_chars=72)
+        self.assertEqual(segs, [{"start": 0, "end": 6, "text": text}])
+
+    def test_each_piece_between_breaks_is_wrapped_and_balanced_on_its_own(self):
+        wide = captions.split_segments([{"start": 0, "end": 10, "text": self.STEP_ONE}], max_chars=72)
+        self.assertEqual(wide[0]["text"], self.STEP_ONE)
+        narrow = captions.split_segments([{"start": 0, "end": 10, "text": self.STEP_ONE}], max_chars=42, max_lines=3)
+        self.assertEqual(narrow[0]["text"].split("\n"), ["Step one: the root area, tagged 'outside'.",
+                                                         "Areas are the map's building blocks,",
+                                                         "and they can contain subareas."])
+
+    def test_screens_split_between_breaks(self):
+        segs = captions.split_segments([{"start": 0, "end": 3, "text": "one\ntwo\nthree"}], max_lines=2)
+        self.assertEqual([s["text"] for s in segs], ["one\ntwo", "three"])
+
+    def test_crlf_and_blank_lines(self):
+        segs = captions.split_segments([{"start": 0, "end": 2, "text": "one two\r\n\r\nthree four"}])
+        self.assertEqual(segs[0]["text"], "one two\nthree four")
+
+    def test_sequence_puts_each_piece_in_its_own_caption(self):
+        segs = captions.split_segments([{"start": 0, "end": 2, "text": "one two\nthree four"}], line_split="sequence")
+        self.assertEqual([s["text"] for s in segs], ["one two", "three four"])
+
+    def test_srt_cue_keeps_a_line_break(self):
+        srt = captions.to_srt(captions.split_segments([{"start": 0, "end": 2, "text": "short\nlines"}]))
+        self.assertEqual(srt.split("\n")[2:5], ["short", "lines", ""])
+
     def test_a_word_longer_than_max_chars_stays_one_line(self):
         segs = captions.split_segments([{"start": 0, "end": 1, "text": "x" * 50}])
         self.assertEqual(segs[0]["text"], "x" * 50)
@@ -168,11 +200,11 @@ class Anchor(Base):
 
     def test_bottom_by_default_with_the_style(self):
         args = self.place(font="Normograf", size=0.034, y=0.08)
-        self.assertEqual(args["inputs"], {"VerticalTopCenterBottom": 1})
+        self.assertEqual(args["inputs"]["VerticalTopCenterBottom"], 1)
         self.assertEqual((args["font"], args["size"], args["y"]), ("Normograf", 0.034, 0.08))
 
     def test_center_sends_no_anchor(self):
-        self.assertNotIn("inputs", self.place(anchor="center"))
+        self.assertNotIn("VerticalTopCenterBottom", self.place(anchor="center")["inputs"])
 
 
 class Folder(Base):

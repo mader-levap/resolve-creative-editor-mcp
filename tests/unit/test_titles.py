@@ -101,10 +101,11 @@ class CaptionStyle(Base):
 
     def test_style_x_and_inputs_are_sent(self):
         args = self.place(font="Normograf", style="Regular", size=0.034, x=0.3, y=0.1,
-                          inputs={"Enabled2": 1, "Thickness2": 0.05, "Red2": 0})
+                          inputs={"Enabled2": 1, "Thickness2": 0.05, "Red2": 0}, box=False)
         self.assertEqual({k: args[k] for k in ("font", "style", "size", "x", "y")},
                          {"font": "Normograf", "style": "Regular", "size": 0.034, "x": 0.3, "y": 0.1})
-        self.assertEqual(args["inputs"], {"VerticalTopCenterBottom": 1, "Enabled2": 1, "Thickness2": 0.05, "Red2": 0})
+        self.assertEqual(args["inputs"], {"VerticalTopCenterBottom": 1, "Enabled4": 0, "Enabled2": 1, "Thickness2": 0.05,
+                                          "Red2": 0})
 
     def test_match_copies_every_input_but_the_text(self):
         self.assertEqual(self.place(match="hello")["inputs"], style_only(HELLO))
@@ -159,6 +160,26 @@ class CaptionBox(Base):
         got = self.inputs(box=True)
         self.assertEqual({k: got[k] for k in BOX}, BOX)
         self.assertEqual(got["LineSpacing"], 1.25)
+
+    def test_a_box_by_default(self):
+        got = self.inputs()
+        self.assertEqual({k: got[k] for k in BOX}, BOX)
+        self.assertEqual(got["LineSpacing"], 1.25)
+
+    def test_false_sends_no_box(self):
+        got = self.inputs(box=False)
+        self.assertEqual(got.get("Enabled4", 0), 0)
+        self.assertNotIn("LineSpacing", got)
+
+    def test_match_without_box_keeps_its_own(self):
+        for has_box in (False, True):
+            with self.subTest(has_box=has_box):
+                f = self.use(timeline())
+                if has_box:
+                    f.title_inputs["hello"].update(BOX)
+                dispatch.run("add_captions", {"segments": [{"start": 0, "end": 1, "text": "hi"}], "confirm": True,
+                                              "timeline": "T", "track_index": 4, "match": "hello"})
+                self.assertEqual(f.title_args["inputs"].get("Enabled4", 0), 1 if has_box else 0)
 
     def test_an_object_changes_only_what_it_names(self):
         got = self.inputs(box={"opacity": 0.6, "per": "caption", "padding": 0.02, "color": [0.1, 0, 0]})

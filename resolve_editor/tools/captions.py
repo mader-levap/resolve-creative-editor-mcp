@@ -2,7 +2,7 @@
 import re
 import time
 from fractions import Fraction
-from itertools import pairwise
+from itertools import groupby, pairwise
 from typing import Any
 
 from .. import media, outcome, paths, prefs, rebuild, session, timecode, timeline
@@ -51,14 +51,20 @@ def _balance(words: list[str], n: int) -> list[str]:
 
 
 def _screens(text: str, max_chars: int, line_split: str, max_lines: int) -> list[str]:
-    """What one segment shows, in order: one line each ("sequence"), or up to max_lines lines one under another."""
-    lines = _wrap(text.split(), max_chars)
+    """What one segment shows, in order: one line each ("sequence"), or up to max_lines lines one under another.
+    A newline in the text is a hard break: each piece between breaks is wrapped and balanced on its own."""
+    # (paragraph number, line); balancing never moves words across a break the user wrote
+    lines = [(p, line) for p, par in enumerate(x for x in text.splitlines() if x.strip())
+             for line in _wrap(par.split(), max_chars)]
     if line_split == "sequence":
-        return lines
+        return [line for _, line in lines]
     screens = []
     for k in range(0, len(lines), max_lines):
-        group = lines[k:k + max_lines]
-        screens.append("\n".join(_balance(" ".join(group).split(), len(group))))
+        group, out = lines[k:k + max_lines], []
+        for _, run in groupby(group, key=lambda x: x[0]):
+            run_lines = [line for _, line in run]
+            out += _balance(" ".join(run_lines).split(), len(run_lines))
+        screens.append("\n".join(out))
     return screens
 
 
@@ -197,7 +203,8 @@ def _box_inputs(box: Any) -> dict[str, Any]:
 
 def _style(args: dict[str, Any]) -> dict[str, Any]:
     """What add_title_cards gets: font, style, size, x and y as given, and `inputs`: every input of the `match` title
-    but its text, the anchor (unless match brings one and none is given), the box, the line spacing (1.25 for a box
+    but its text, the anchor (unless match brings one and none is given), the box (on by default without match),
+    the line spacing (1.25 for a box
     per line unless given or brought by match), then the caller's inputs. The bridge sets inputs last, so an explicit
     argument also replaces the same input from match."""
     anchor = args.get("anchor")
@@ -212,7 +219,11 @@ def _style(args: dict[str, Any]) -> dict[str, Any]:
         if key in own:
             raise ValueError(f"inputs can't set {key}: it decides when the Text+ runs, and a caption keeps its full "
                              "length (docs/ISSUES.md I-38)")
-    box = _box_inputs(args["box"]) if args.get("box") is not None else {}
+    # A box by default (the devlog look); with match and no box given, match's own box (or none) is kept.
+    box_arg = args.get("box")
+    if box_arg is None and not args.get("match"):
+        box_arg = True
+    box = _box_inputs(box_arg) if box_arg is not None else {}
     spacing = args.get("line_spacing")
     if spacing is not None and (isinstance(spacing, bool) or not isinstance(spacing, (int, float)) or spacing <= 0):
         raise ValueError(f"line_spacing must be a number above 0, not {spacing!r}")
@@ -264,7 +275,7 @@ def add_captions(args: dict[str, Any]) -> dict[str, Any]:
     preview = [{"at": session.to_tc(c["record_frame"]), "frames": c["frames"], "text": c["text"]} for c in cards]
     if args.get("dry_run") or not args.get("confirm") or not cards:
         box_note = (["a dark box can't be seen over a dark picture: check it on a bright frame"]
-                    if (style.get("inputs") or {}).get("Enabled4") == 1 and args.get("box") else [])
+                    if (style.get("inputs") or {}).get("Enabled4") == 1 else [])
         return outcome.preview({"captions": preview[: args.get("limit") or 20], "count": len(cards),
                                 "bin": args.get("folder") or CAPTION_BIN, "style": _shown(style)},
                                ["each caption is a small timeline in the bin; edit its text there",

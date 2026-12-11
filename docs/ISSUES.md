@@ -55,6 +55,7 @@ How each item is known:
 | [I-37](#i-37) | ~~Low~~ **Fixed** | `place_clips` leaves a clip's video and audio unlinked when they are placed as separate parts | Live, code, fake |
 | [I-38](#i-38) | ~~Medium~~ **Fixed** | `titles_to_captions` and `add_captions match` copy the title's `GlobalOut`, so a stretched caption loses its text | Live, fake |
 | [I-39](#i-39) | ~~High~~ **Fixed** | `add_transition` reports success on a left or right transition that Resolve renders black on one side | Live, console, fake |
+| [I-40](#i-40) | ~~Medium~~ **Fixed** | `add_captions` and `export_srt` drop line breaks in the text | Live preview, unit |
 
 Order, one fix at a time, worst first: I-22 waits for the next sighting, which will now name where it stopped. Re-rank after each fix.
 
@@ -922,6 +923,19 @@ So the side a left or right transition actually needs (right: after the outgoing
 - left with the incoming clip at source 0, and right with the outgoing clip at the end of its 490-frame source: both blocked before writing, with no backup.
 
 The scratch timeline and its backups were deleted.
+
+<a id="i-40"></a>
+### I-40 `add_captions` and `export_srt` drop line breaks in the text (medium, fixed)
+
+**Where:** `resolve_editor/tools/captions.py` (`_screens`, used by `split_segments` for both tools)
+
+**Problem:** in the `add_captions` preview for "Dev Log 02" (2026-12-11), "Step four: furnishing.\nLights, furniture and the player's start point." came out as one line, and "Step one: the root area, tagged 'outside'.\nAreas are the map's building blocks, and they can contain subareas." was broken after "Areas are the" instead of at the user's break. `_screens` wrapped `text.split()`, which splits on any whitespace, newlines included, and then `_balance` spread each screen's words evenly over its lines, so a break the user wrote was lost or moved. No error or warning; only the preview text showed it.
+
+**Fix:** a newline is a hard break. `_screens` splits the text with `splitlines()` (so `\r\n` works and blank lines are dropped), wraps each piece on its own with `_wrap`, and balances only lines from the same piece. Screens of more than `max_lines` lines and `line_split="sequence"` work as before on the resulting lines. Text without a newline gives the same output as before. The `segments` schema description and `AGENTS.md` say a newline is kept.
+
+**Verified 2026-12-11 (unit)** in `tests/unit/test_captions.py` (`Lines`): "Step four" is kept as its two lines at `max_chars` 72; "Step one" keeps its break at 72, and at 42 only its second piece is wrapped and balanced; three one-line pieces with `max_lines` 2 give two screens split at a break; `\r\n` and a blank line; `sequence` gives one caption per piece; an SRT cue keeps both lines. The existing `Lines` tests pass unchanged.
+
+**Verified 2026-12-11 (live preview)** after an MCP restart: the `add_captions` preview on "Dev Log 02" (`max_chars` 72) shows "Step one" and "Step four" with the user's breaks, where before the fix the first was broken after "Areas are the" and the second was one line. Nothing was placed.
 
 ## Code review fixes
 

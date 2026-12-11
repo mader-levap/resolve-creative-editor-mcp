@@ -67,7 +67,7 @@ All tools come from the `resolve-creative-editor` MCP server (71 on free Resolve
 - **edit__copy_grade**: copy one clip's grade onto other clips.
 - **edit__add_markers**: add several timeline markers at once, read back. Every marker needs a name.
 - **edit__add_audio_markers**: mark silences or beats found in a file.
-- **edit__add_captions**: editable Text+ captions at exact times, from segments or by transcribing a file. Text longer than `max_chars` (42) is wrapped onto balanced lines one under another, at most `max_lines` (2) at once, more in captions one after another; `line_split="sequence"` puts each line in its own caption instead. Captions are anchored at their bottom (`anchor`, default `bottom`): `y` is where the bottom edge sits and extra lines grow upward; `anchor="center"` centres the block on `y`. One small timeline per caption, in the `Captions (Resolve Creative Editor)` bin unless `folder` names another top-level bin; a caption longer than the inserted title (Standard Generator Duration) is placed in parts that share its text; the preview says which, from Standard Generator Duration. Style: `font`, `style`, `size`, `x`, `y`, any Text+ input in `inputs` (e.g. an outline: `Enabled2`, `Thickness2`, `Red2`...), or `match` (a title or caption id) to copy every input of that one; the other style arguments override `match`. `box` puts a dark box behind the text: `true` gives black at 40 %, one box per line, padding `[0.01, 0.05]`, round 0.15; an object changes some of these (`per`: `line` or `caption`, `opacity`, `color`, `padding`, `round`); `false` switches off a box copied by `match`. `line_spacing` sets Text+ LineSpacing; a box per line sets 1.25 unless it is given or `match` brings one. Raw `inputs` override `box`.
+- **edit__add_captions**: editable Text+ captions at exact times, from segments or by transcribing a file. A `\n` in the text is kept as a line break, and each piece between breaks is wrapped on its own. Text longer than `max_chars` (42) is wrapped onto balanced lines one under another, at most `max_lines` (2) at once, more in captions one after another; `line_split="sequence"` puts each line in its own caption instead. Captions are anchored at their bottom (`anchor`, default `bottom`): `y` is where the bottom edge sits and extra lines grow upward; `anchor="center"` centres the block on `y`. One small timeline per caption, in the `Captions (Resolve Creative Editor)` bin unless `folder` names another top-level bin; a caption longer than the inserted title (Standard Generator Duration) is placed in parts that share its text; the preview says which, from Standard Generator Duration. Style: `font`, `style`, `size`, `x`, `y`, any Text+ input in `inputs` (e.g. an outline: `Enabled2`, `Thickness2`, `Red2`...), or `match` (a title or caption id) to copy every input of that one; the other style arguments override `match`. `box` puts a dark box behind the text, on by default (with `match` and no `box`, the matched caption's own box or none is kept): `true` gives black at 40 %, one box per line, padding `[0.01, 0.05]`, round 0.15; an object changes some of these (`per`: `line` or `caption`, `opacity`, `color`, `padding`, `round`); `false` gives no box, also switching off one copied by `match`. `line_spacing` sets Text+ LineSpacing; a box per line sets 1.25 unless it is given or `match` brings one. Raw `inputs` override `box`.
 - **edit__list_captions**: captions placed by `edit__add_captions`, in time order: number, text, in/out, track and part ids; filter by text, time range or track.
 - **edit__shift_captions**: move a caption (all its parts) by signed `seconds` or `frames`, and by default every later caption on its track (`following=false`: only this one). Other tracks stay. Refuses to land on another clip or before the timeline start; one backup per call.
 - **edit__read_titles**: text, style and state of Text+ titles and captions: kind (`title` or `caption`), track, in/out, enabled, fades, text, and font, style, size, x, y, anchor, line spacing, colour, outline and box; `all_inputs` adds every Text+ input. Select by `item_ids`, or a time range and track (default: the whole timeline). A caption placed past the frames its Text+ runs (`GlobalIn`/`GlobalOut`) gets a `warning` naming where its text stops.
@@ -190,3 +190,62 @@ Observed on free DaVinci Resolve 21.2.0.6 through this server's Lua bridge. Othe
 ### Transitions
 
 - If user wants transitions between full videos, adjust actual start/end of clips yourself so transition works correctly.
+
+## Other tasks.
+
+### Transcriptions.
+
+User sometimes want to generate transcriptions in `.md` file based on texts alone (with sections, marked by `##`). Transcriptions are divided into sections (usually new clip means new section). If section do not have timing, assume start of section is when first subtitle entry in that section starts.
+
+#### Format.
+
+Format of entries by example:
+
+```
+## 01:00:49:00 montage of generation in loop
+Now editor does generation in loop, showing changing room from outside.
+
+01:00:50:00–01:00:55:00 | s: 1 d: 5
+"It's only a placeholder, but it's already procedural."
+
+01:00:56:00–01:01:04:00 | s: 7 d: 8
+"Different sizes, windows and furniture. All from a single seed. Same seed, same room."
+```
+
+Timings are in DaVinci format from beginning of entire video. After pipeline symbol we put additional information:
+- `s`: start time in seconds since beginning of given section
+- `d`: duration of text in seconds
+
+Texts can be single line:
+
+```
+"Single line."
+```
+
+Or multiline:
+
+```
+"First line
+second line."
+```
+
+Max width of single line is 72 characters.
+
+Timings are worked out from this rule:
+
+```
+duration = max(3, ceil(character_count ÷ 12)) seconds
+```
+
+Notes:
+- Punctuation and line breaks do **not** count. Space counts.
+
+If user asks to modify timing of single entry, like moving it in past or future by x seconds or shortening/prolonging it, all later entries are also moved by same amount (unless specified otherwise) and data after `|` adjusted.
+
+#### Realizing transcription.
+
+You need to add captions on separate track (or multiple tracks if many captions exist at once on timeline) on top of existing tracks. If no track exist, create one empty track for clips first, then caption tracks on top.
+
+Unless specified otherwise, all texts are at size 0.034 at center bottom of screen.
+
+Add sections as green markers with name of caption (without timeline) as name of marker.
